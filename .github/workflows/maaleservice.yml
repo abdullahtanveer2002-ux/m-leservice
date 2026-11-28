@@ -1,0 +1,62 @@
+name: Test og byg måleservice
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements.txt
+      - name: Test alarmregel og API
+        run: python -m unittest discover -v
+      - name: Opret midlertidig adgangskode til testdatabasen
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "MYSQL_PASSWORD=$password" >> "$GITHUB_ENV"
+      - name: Byg og start API og MySQL
+        run: docker compose up --build --wait --wait-timeout 150
+      - name: Send måling og kontrollér MySQL
+        run: bash .github/test-mysql.sh
+      - name: Gem det testede API-image
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        run: |
+          docker tag "$(docker compose images -q api)" maaleservice:tested
+          docker save maaleservice:tested | gzip > "$RUNNER_TEMP/maaleservice.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+        with:
+          name: maaleservice-image
+          path: ${{ runner.temp }}/maaleservice.tar.gz
+          retention-days: 1
+      - name: Stop testmiljøet
+        if: always()
+        run: docker compose down
+
+  publish:
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: maaleservice-image
+      - name: Udgiv testet image i GitHub Container Registry
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker load -i maaleservice.tar.gz
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          docker tag maaleservice:tested "$image"
+          echo "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"

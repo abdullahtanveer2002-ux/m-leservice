@@ -1,0 +1,58 @@
+{
+  "info": {
+    "name": "Vindmølle – send en måling",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    }
+  ],
+  "item": [
+    {
+      "name": "Send 85 °C",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/measurements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"turbine_id\": \"VM-17\",\n  \"measured_at\": \"{{$isoTimestamp}}\",\n  \"temperature_c\": 85\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Send 65 °C",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/measurements",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"turbine_id\": \"VM-17\",\n  \"measured_at\": \"{{$isoTimestamp}}\",\n  \"temperature_c\": 65\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
